@@ -320,6 +320,17 @@ body:not([data-sec="plays"]) #plays-main{display:none}
 .m-row small{color:var(--muted);margin-left:auto;font-size:12px}
 .m-row.new{color:var(--accent);font-weight:600}
 .m-row svg{width:48px;height:auto;flex:0 0 auto;border-radius:4px}
+/* Dessin en direct depuis une fiche */
+.drawbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin:0 0 12px;border:1px solid var(--accent);border-radius:12px;background:var(--panel)}
+.drawbar[hidden]{display:none}
+.drawbar .dt{margin-right:auto;font-weight:600;min-width:0}
+.drawbar .dt small{display:block;font-weight:400;color:var(--muted);font-size:12.5px}
+body:not([data-sec="plays"]) .drawbar{display:none}
+body[data-focus="1"] header.top,body[data-focus="1"] #plays-main .lib,body[data-focus="1"] #plays-main .side{display:none!important}
+body[data-focus="1"] #plays-main{grid-template-columns:minmax(0,1fr)}
+body[data-focus="1"] #plays-main .ed{grid-template-columns:minmax(0,1fr);display:grid!important}
+body[data-focus="1"] #court[data-court="half"]{width:min(100%, calc((100dvh - 230px) * 160 / 150))}
+.linked .draw{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 @media print{
   header.top,#docs-main .lib,.doc-actions,.item-tools,.linked button,.items-head button,.items-head .note,.prow > button,.compo-head button,.tbtn,.palette,.toast{display:none!important}
   .team-head,.tchip{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -402,6 +413,7 @@ body:not([data-sec="plays"]) #plays-main{display:none}
     <marker id="arr-def" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4.6" markerHeight="4.6" orient="auto"><path d="M0 0L10 5L0 10z" class="mk-def"/></marker>
   </defs>
 </svg>
+<div class="drawbar" id="drawbar" hidden><span class="dt" id="drawbar-t"></span><button class="btn small" id="drawbar-focus" aria-pressed="false">Plein écran</button><button class="btn small primary" id="drawbar-back">✓ Terminé, retour</button></div>
 <main id="plays-main">
   <aside class="lib panel">
     <div class="lib-head">
@@ -1348,9 +1360,9 @@ function itemHTML(d,it,i,clock){
   const play=it.playId&&db.plays.find(p=>p.id===it.playId);
   let diag;
   if(play)diag=`<div class="strip">${play.frames.map((f,j)=>`<figure>${frameSVG(play,j)}<figcaption>Étape ${j+1}</figcaption></figure>`).join('')}</div>
-    <div class="linked"><span>Schéma : <b>${esc(play.nom)}</b></span><button class="btn small primary" data-do="open">▶ Ouvrir et animer</button><button class="btn small" data-do="pick">Changer</button><button class="btn small" data-do="unlink">Retirer le schéma</button></div>`;
-  else if(it.playId)diag=`<div class="linked"><span class="note">Ce schéma a été supprimé de la bibliothèque.</span><button class="btn small" data-do="pick">Choisir un autre schéma</button></div>`;
-  else diag=`<div class="linked"><button class="btn small" data-do="pick">+ Ajouter un schéma</button></div>`;
+    <div class="linked"><span>Schéma : <b>${esc(play.nom)}</b></span><button class="btn small primary" data-do="open">▶ Animer</button><button class="btn small" data-do="edit">✏️ Modifier le dessin</button><button class="btn small" data-do="pick">Changer</button><button class="btn small" data-do="unlink">Retirer le schéma</button></div>`;
+  else if(it.playId)diag=`<div class="linked"><span class="note">Ce schéma a été supprimé de la bibliothèque.</span><button class="btn small draw" data-do="draw">✏️ Dessiner</button><button class="btn small" data-do="pick">Choisir un autre schéma</button></div>`;
+  else diag=`<div class="linked"><button class="btn small draw" data-do="draw">✏️ Dessiner le schéma en direct</button><button class="btn small" data-do="pick">+ Schéma de la bibliothèque</button></div>`;
   return `<article class="item panel" data-item="${it.id}">
     <div class="item-head"><span class="num">${i+1}</span>${tr?`<span class="clock">${clock}</span>`:''}
       <input class="item-title" data-if="titre" value="${esc(it.titre)}" placeholder="${k.item}" aria-label="Titre">
@@ -1799,8 +1811,8 @@ function renderDoc(){
   </div>
   ${d.kind==='scout'?teamStatsHTML(d)+sheetsHTML(d)+playersHTML(d)+defenseHTML(d):''}${d.kind==='training'?rosterHTML(d)+compoHTML(d):''}
   <div class="items-head"><h3>${d.kind==='training'?'Déroulé de la séance':d.kind==='scout'?'Systèmes et notes':'Contenu'}</h3>
-    <button class="btn small" data-do="additem">${k.add}</button><button class="btn small primary" data-do="pick" data-new="1">+ Schéma de la bibliothèque</button></div>
-  ${d.items.map((it,i)=>itemHTML(d,it,i,cl[i])).join('')||`<div class="panel doc-card empty">Ajoute ${d.kind==='training'?'un exercice':'une note'}, ou envoie un schéma depuis l'éditeur avec « Envoyer vers une fiche ».</div>`}`;
+    <button class="btn small" data-do="additem">${k.add}</button><button class="btn small primary" data-do="draw" data-new="1">✏️ Dessiner en direct</button><button class="btn small" data-do="pick" data-new="1">+ Schéma de la bibliothèque</button></div>
+  ${d.items.map((it,i)=>itemHTML(d,it,i,cl[i])).join('')||`<div class="panel doc-card empty">Ajoute ${d.kind==='training'?'un exercice':'une note'}, ou dessine un schéma en direct avec « ✏️ Dessiner en direct ».</div>`}`;
   updateSummary();grow();
 }
 window.addEventListener('beforeprint',()=>{document.querySelectorAll('#doc .ptext').forEach(x=>x.remove());document.querySelectorAll('#doc textarea').forEach(t=>{const x=document.createElement('div');x.className='ptext';x.textContent=t.value;t.after(x)})});
@@ -1864,7 +1876,8 @@ $('#doc').addEventListener('click',e=>{
     case 'down':if(idx<d.items.length-1)[d.items[idx+1],d.items[idx]]=[d.items[idx],d.items[idx+1]];break;
     case 'del':if(!arm(b,'Confirmer','Retirer'))return;d.items.splice(idx,1);break;
     case 'unlink':it.playId=null;break;
-    case 'open':setSec('plays');openPlay(it.playId);return;
+    case 'open':case 'edit':{const id=it.playId;drawLink={docId:d.id,itemId:it.id};setSec('plays');openPlay(id);if(b.dataset.do==='edit'){tool='course';syncTools()}showDrawbar();return}
+    case 'draw':openModal('new',{docId:d.id,itemId:b.dataset.new?null:it?.id});return;
     case 'pick':openModal('pick',{docId:d.id,itemId:b.dataset.new?null:it?.id});return;
     case 'addplayer':(d.joueurs=d.joueurs||[]).push({num:'',nom:'',notes:''});break;
     case 'delplayer':if(!arm(b,'Confirmer','✕'))return;d.joueurs.splice(+b.dataset.pi,1);break;
@@ -1908,7 +1921,7 @@ $('#doc').addEventListener('click',e=>{
 /* ---------- Fenêtre : envoyer / choisir un schéma ---------- */
 function openModal(mode,ctx){
   modal={mode,ctx};$('#m-q').value='';
-  $('#m-title').textContent=mode==='send'?`Envoyer « ${cur().nom} » vers…`:mode==='new'?'Nouveau : choisis un point de départ':'Choisir un schéma';
+  $('#m-title').textContent=mode==='send'?`Envoyer « ${cur().nom} » vers…`:mode==='new'?(ctx?.docId?'Dessiner en direct : choisis un point de départ':'Nouveau : choisis un point de départ'):'Choisir un schéma';
   $('#m-q').hidden=mode==='new';
   $('#modal').hidden=false;renderModal();setTimeout(()=>$('#m-q').focus(),30);
 }
@@ -1933,7 +1946,7 @@ $('#m-close').onclick=closeModal;
 $('#modal').addEventListener('click',e=>{
   if(e.target.id==='modal'){closeModal();return}
   const b=e.target.closest('.m-row');if(!b)return;
-  if(modal.mode==='new'){closeModal();createFrom(b.dataset.tpl);return}
+  if(modal.mode==='new'){const c=modal.ctx;closeModal();if(c?.docId)drawLive(c.docId,c.itemId,b.dataset.tpl);else createFrom(b.dataset.tpl);return}
   if(modal.mode==='send'){
     const d=b.dataset.newkind?newDoc(b.dataset.newkind):db.docs.find(x=>x.id===b.dataset.doc);
     const p=cur();
@@ -1950,6 +1963,46 @@ $('#modal').addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal)closeModal()});
 $('#send').onclick=()=>{if(playing)stopPlay();openModal('send')};
 
+/* ---------- Dessin en direct depuis une fiche (colloque, entraînement, scouting) ---------- */
+let drawLink=null;
+function drawLive(docId,itemId,kind){
+  const d=db.docs.find(x=>x.id===docId);if(!d)return;
+  let it=itemId&&d.items.find(i=>i.id===itemId);
+  if(!it){it=newItem(d);d.items.push(it)}
+  const n=template(kind),k=KINDS[d.kind];
+  n.nom=it.titre||`${d.titre||k.one} – ${k.item} ${d.items.indexOf(it)+1}`;
+  n.serie=k.one;n.saison='';n.equipe=d.equipe||'';
+  db.plays.unshift(n);it.playId=n.id;if(!it.titre)it.titre=n.nom;
+  save();drawLink={docId,itemId:it.id,auto:it.titre};
+  setSec('plays');openPlay(n.id);tool=n.on.length?'course':'main';syncTools();showDrawbar();
+  toast('Dessine : le schéma est enregistré dans la fiche au fur et à mesure');
+}
+function showDrawbar(){
+  const bar=$('#drawbar'),d=drawLink&&db.docs.find(x=>x.id===drawLink.docId);
+  if(!d){bar.hidden=true;return}
+  const it=d.items.find(i=>i.id===drawLink.itemId),k=KINDS[d.kind];
+  $('#drawbar-t').innerHTML=`✏️ Schéma pour ${esc(k.one.toLowerCase()==='colloque'?'le colloque':'la fiche')} « ${esc(d.titre||'Sans titre')} »<small>${esc(k.item)} ${it?d.items.indexOf(it)+1:''} · enregistré automatiquement dans la fiche</small>`;
+  $('#drawbar-back').textContent=`✓ Terminé, retour ${d.kind==='clinic'?'au colloque':d.kind==='training'?"à l'entraînement":'au scouting'}`;
+  bar.hidden=false;
+}
+function setFocus(on){
+  document.body.dataset.focus=on?'1':'';$('#drawbar-focus').setAttribute('aria-pressed',!!on);$('#drawbar-focus').textContent=on?'Quitter le plein écran':'Plein écran';
+  try{if(on&&document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+    else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(_){}
+  if(typeof renderStage==='function')renderStage();
+}
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.dataset.focus==='1')setFocus(false)});
+function endDraw(){if(document.body.dataset.focus==='1')setFocus(false);drawLink=null;$('#drawbar').hidden=true}
+$('#drawbar-focus').onclick=()=>setFocus(document.body.dataset.focus!=='1');
+$('#drawbar-back').onclick=()=>{
+  const l=drawLink;if(playing)stopPlay();endDraw();if(!l)return;
+  const d=db.docs.find(x=>x.id===l.docId);if(!d){setSec('plays');return}
+  const p=cur(),it=d.items.find(i=>i.id===l.itemId);
+  if(it&&p&&it.playId===p.id&&p.nom&&(!it.titre||it.titre===l.auto))it.titre=p.nom;
+  save();setSec(d.kind);curDocId=d.id;renderDocList();renderDoc();setDView('doc');
+  setTimeout(()=>{const el=document.querySelector(`#doc [data-item="${l.itemId}"]`);if(el)el.scrollIntoView({block:'center'})},40);
+};
+
 /* ---------- Sections ---------- */
 function setSec(s){
   if(playing)stopPlay();
@@ -1963,7 +2016,7 @@ function setSec(s){
   window.scrollTo(0,0);
 }
 function setDView(v){document.body.dataset.dview=v}
-document.querySelector('.sections').addEventListener('click',e=>{const b=e.target.closest('[data-sec]');if(b){setSec(b.dataset.sec);setDView('list')}});
+document.querySelector('.sections').addEventListener('click',e=>{const b=e.target.closest('[data-sec]');if(b){if(b.dataset.sec!=='plays')endDraw();setSec(b.dataset.sec);setDView('list')}});
 $('#doc-list').addEventListener('click',e=>{const tn=e.target.closest('[data-tname]');if(tn){curTeam=tn.dataset.tname;tlPaste=false;renderTeams();setDView('doc');window.scrollTo(0,0);return}
   const r=e.target.closest('[data-doc]');if(!r)return;curDocId=r.dataset.doc;renderDocList();renderDoc();setDView('doc');window.scrollTo(0,0)});
 $('#dq').addEventListener('input',()=>sec==='teams'?($('#doc-list').innerHTML=teamsListHTML()):renderDocList());
