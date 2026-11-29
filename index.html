@@ -253,6 +253,13 @@ body:not([data-sec="plays"]) #plays-main{display:none}
 .fmrow span{color:var(--muted);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fmrow span{flex:1} .fmrow b{white-space:nowrap}
 .fmrow .fmsc{flex:0 0 auto;overflow:visible;text-align:right;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.tpaste .eqrow{flex-wrap:wrap;width:100%} .tpaste .eqrow input{flex:1 1 140px;min-width:0;padding:7px 9px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+.fmpdf{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fmchoice{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;padding:10px;border:1px dashed var(--accent);border-radius:10px}
+.fmchoice p{width:100%;margin:0;font-size:14px}
+.fmchoice .btn{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+.fmchoice .btn small{font-weight:400;font-size:12px;opacity:.85}
+.note.warn{color:var(--def);font-weight:600}
 .fmsum{margin:0;padding-left:20px;font-size:14px;line-height:1.5}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
 .tstat{display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--rule);border-radius:8px;padding:5px 3px;background:var(--bg);font-size:12px;font-weight:700;color:var(--muted);min-width:0}
@@ -328,7 +335,7 @@ body:not([data-sec="plays"]) #plays-main{display:none}
   .scard:nth-child(odd){margin-right:8px!important}
   .tgrid,.targets,.tnotes .field,.tags{break-inside:avoid;page-break-inside:avoid}
   #doc textarea{display:none!important} .ptext{display:block!important;white-space:pre-wrap;font-size:13px;line-height:1.4;padding:5px 8px;border:1px solid var(--rule);border-radius:7px;background:var(--bg);color:var(--ink);font-weight:400;min-height:1.4em;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .eqrow button,.trow > button,.fmrow button{display:none!important} .trow{grid-template-columns:44px 1.6fr 1fr 1.2fr!important;break-inside:avoid} .trow select{appearance:none;-webkit-appearance:none}
+  .eqrow button,.trow > button,.fmrow button,.fmpdf,.fmchoice{display:none!important} .trow{grid-template-columns:44px 1.6fr 1fr 1.2fr!important;break-inside:avoid} .trow select{appearance:none;-webkit-appearance:none}
   .tpaste,.tactions{display:none!important} .target{-webkit-print-color-adjust:exact;print-color-adjust:exact} .tgrid{grid-template-columns:repeat(11,1fr)!important;gap:3px} .tstat{padding:2px;-webkit-print-color-adjust:exact;print-color-adjust:exact} .tstat input{font-size:12px} .tnotes{display:block!important} .tnotes textarea{min-height:0;field-sizing:content}
   .tag[aria-pressed="false"],.star:not(.on),.sdel,.sphoto.empty,.sphoto input{display:none!important}
   .scard-top:has(.sphoto.empty){grid-template-columns:minmax(0,1fr)} .sphoto{width:60px;height:60px}
@@ -1101,7 +1108,7 @@ $('#del').onclick=e=>{
 const IS_APP=!!document.querySelector('link[rel="manifest"]');
 const KINDS={
   training:{label:'Entraînements',one:"Fiche d'entraînement",nouveau:'Nouvel entraînement',item:'Exercice',add:'+ Exercice',
-    fields:[['date','Date','date'],['equipe','Équipe'],['filrouge','Fil rouge de la semaine','week'],['objectif','Objectif de la séance','wide']]},
+    fields:[['date','Date','date'],['heure','Début de séance','time'],['equipe','Équipe'],['filrouge','Fil rouge de la semaine','week'],['objectif','Objectif de la séance','wide']]},
   clinic:{label:'Colloques',one:'Colloque',nouveau:'Nouveau colloque',item:'Partie',add:'+ Partie',
     fields:[['date','Date','date'],['intervenant','Intervenant'],['lieu','Lieu'],['theme','Thème','wide']]},
   scout:{label:'Scouting',one:'Scouting',nouveau:'Nouveau scouting',item:'Système adverse',add:'+ Note',
@@ -1306,7 +1313,7 @@ function frameSVG(play,k){
   return `<svg viewBox="${VB(play)}" role="img" aria-label="${esc(play.nom)}, étape ${k+1}">${courtSVG(play.court==='full')}${conesSVG(play)}${ghostSVG(pose)}${frameActs(play,k).map(a=>actSVG(a,pose.start,end,play)).join('')}${piecesSVG(play,idlePose(pose))}</svg>`;
 }
 function docMeta(d){
-  if(d.kind==='training')return [d.equipe,totalMin(d)?totalMin(d)+' min':''].filter(Boolean).join(' · ');
+  if(d.kind==='training')return [startMin(d)!=null?hhmm(startMin(d)):'',d.equipe,totalMin(d)?totalMin(d)+' min':''].filter(Boolean).join(' · ');
   if(d.kind==='scout')return d.adversaire||'';
   return d.theme||'';
 }
@@ -1331,9 +1338,11 @@ function fieldHTML(d,[key,label,type]){
   if(key==='equipe'){const ns=teamNames();if(d.equipe&&!ns.includes(d.equipe))ns.push(d.equipe);
     return `<label class="field">${label}<span class="eqrow"><select data-f="equipe"><option value="">—</option>${ns.map(n=>`<option value="${esc(n)}"${n===d.equipe?' selected':''}>${esc(n)}</option>`).join('')}</select><button class="btn small" type="button" data-do="goteams">Effectifs</button></span></label>`}
   if(type==='area')return `<label class="field wide">${label}<textarea data-f="${key}">${v}</textarea></label>`;
-  return `<label class="field${type==='wide'?' wide':''}">${label}<input data-f="${key}"${type==='date'?' type="date"':''}${key==='equipe'?' list="dl-equipe"':''} value="${v}"></label>`;
+  return `<label class="field${type==='wide'?' wide':''}">${label}<input data-f="${key}"${type==='date'?' type="date"':type==='time'?' type="time" step="300"':''}${key==='equipe'?' list="dl-equipe"':''} value="${v}"></label>`;
 }
-function clocks(d){let t=0;return d.items.map(i=>{const a=t;t+=(+i.duree||0);return `${a}'–${t}'`})}
+const hhmm=m=>{m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+'h'+String(m%60).padStart(2,'0')};
+const startMin=d=>{const m=/^(\d{1,2})[:h](\d{2})/.exec(d.heure||'');return m?(+m[1])*60+(+m[2]):null};
+function clocks(d){let t=0;const h=startMin(d);return d.items.map(i=>{const a=t;t+=(+i.duree||0);return h==null?`${a}'–${t}'`:`${hhmm(h+a)} – ${hhmm(h+t)}`})}
 function itemHTML(d,it,i,clock){
   const k=KINDS[d.kind],tr=d.kind==='training';
   const play=it.playId&&db.plays.find(p=>p.id===it.playId);
@@ -1568,18 +1577,208 @@ function sheetSummary(d){
   L.push(`${fr1(T.f/n)} fautes commises par match`);
   return L;
 }
+const EM_PROTOS=[["1",1.83,5.61,0,"B4AAAAAG+AAAAAD/gAAAAAW4AAAAAAuAAAAAALgAAAAAC4AAAAAAuAAAAAALgAAAAAC4AAAAAAuAAAAAALgAAAAAC4AAAAAAuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAf/wBW////////qqr//wAAf/8AAH//AAB//wAAf/8AAH//AAB//wAAf/8AAH//AAB//wAAf/8AAH//AAB//w"],["R",4.25,5.61,0,"//5AAAAP//4AAADwAfQAAA8AC4AAAPAAuAAADwALQAAA+qrwAAAP//0AAAD6vgAAAA8B8AAAAPALgAAADwB8AAAA8ALgAAAPAB8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","///+QP////T9VVb9/AAAvvwAAH/8AAB//AAAvv6qq/z////g/qr+APwAvwD8AD+A/AAf0PwAC/D8AAP4/AAB/Q"],["O",4.73,5.78,0.09,"Ab5AAAAAv/4AAAAvRfgAAAfQB8AAALgALQAAD0AB4AAA9AAeAAAPAAHgAAD0AB4AAAtAAuAAAHgAPQAAA+ALgAAAH+v0AAAAf/0AAAAAVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/5AAb//9AP9VvwL4AC+H4AAL29AAB+/AAAP/wAAD/8AAA//AAAP70AAH5+AAC9L4AC+A/5b/AC//+AAG/5AA"],["U",4.27,5.7,0.09,"8AB4AAAPAAeAAADwAHgAAA8AB4AAAPAAeAAADwAHgAAA8AB4AAAPAAeAAADwAHgAAA9AC4AAALgA9AAAB9AvAAAAL//QAAAAv/QAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/AAAP/wAAD/8AAA//AAAP/wAAD/8AAA//AAAP/wAAD/8AAA//QAAf/0AAH++AAC+f0AB/S/pa/gL///gAa/6AA"],["A",4.95,5.61,0,"AD0AAAAAC+AAAAAA/0AAAAAeuAAAAALXwAAAADwtAAAAB4HgAAAAtA8AAAAPVfQAAAH//4AAAC6qvAAAA8AC0AAAeAAfAAALQAD0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAvgAAAP8AAAL/QAAD64AAB9fQAAvD4AAPgvAAL0H0AD4A/AB9AH0Av//+Af///wL1VV+D4AAPx9AAC9vAAAPg"],["M",5,5.7,0.09,"9AAPgAAPgAH4AAD9AC+AAA/gB/gAAP8Av4AAD7QPuAAA88HrgAAPLTy4AADx54uAAA8PtLgAAPB+C4AADwPQuAAA8CwLgAAPAEC4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/AAAP/0AAL//AAD//0AC///AA//70Afv+vAPr/n0Hy/4uD4v+H18L/guuC/4H/Av+AvgL/gHwC/4AoAvpAEAGg"],["B",4.14,5.61,0,"//5AAAAP//0AAADwAuAAAA8AHgAAAPAC4AAAD1W9AAAA//+AAAAPVb4AAADwAPAAAA8AC0AAAPAA9AAADwAfAAAA///QAAAP/+QAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","///+QP///+D9VVf4/AAB/PwAAfz8AAL4/qqv4P///9D+qqv4/AAA/vwAAH/8AAB//AAAvv1VVv3////0///+QA"],[",",1.08,2.13,1.02,"uAAAAAALQAAAAADwAAAAAA4AAAAAAOAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","H////i////0v///4L///9D///+A////AP///gD///wB///4Af//8AH//+AC///AAv//QAL//wAD//0AA//8AAA"],["T",4.11,5.61,0,"///0AAAP//9AAAAA9AAAAAAPQAAAAAD0AAAAAA9AAAAAAPQAAAAAD0AAAAAA9AAAAAAPQAAAAAD0AAAAAA9AAAAAAPQAAAAAD0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","//////////9VW+VVAAvgAAAL4AAAC+AAAAvgAAAL4AAAC+AAAAvgAAAL4AAAC+AAAAvgAAAL4AAAC+AAAAvgAA"],["i",1.06,5.81,0,"tAAAAAAPgAAAAABgAAAAAAAAAAAAALQAAAAAC0AAAAAAtAAAAAALQAAAAAC0AAAAAAtAAAAAALQAAAAAC0AAAAAAtAAAAAALQAAAAABkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Gv//pL////4av/6kAAAAAAqqqqAP///wD///8A////AP///wD///8A////AP///wD///8A////AP///wD///8A"],["d",3.55,5.92,0.09,"AAGAAAAAAHwAAAAAB8AAAAAEfAAAAAv3wAAAA/v8AAAAuAvAAAAPQHwAAADwB8AAAA8AfAAAAPQHwAAAC0B8AAAAfR/AAAAC//wAAAAGkkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAGwAAAL8AAAC/AAAAvwBvpL8L////L+Vb/39AAf+/AAC//gAAv/4AAL+/AAC/v0AA/z/kG/8L////Aa/kqg"],["a",3.42,4.39,0.09,"G/gAAAAC//AAAAAUC0AAAAAAeAAAABv7gAAAB/v4AAAA9AuAAAAPALgAAAD0H4AAAAf/+AAAABvWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AW/+QAv///QH/r/9AUAC/gAAAP8AAQC/Ar/+/x////9/6Wv/v0AAv/4AAL//AAD/v4AH/3/6//8f//7/Ab+kqg"],["n",3.38,4.3,0,"pvgAAAAP/+AAAAD4HwAAAA9AtAAAAPALQAAADwC0AAAA8AtAAAAPALQAAADwC0AAAA8AtAAAAKAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","qhv+QP+//+D////4/+AL/f+AAv7/AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA/w"],["e",3.61,4.39,0.09,"C/gAAAAC/+AAAAB8C0AAAAtAeAAAAPlXwAAAD//8AAAA9VVAAAALQAAAAAB9BQAAAAL/8AAAAAb4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/5AAL//9Af/r/0L9AH/H9AAf2/AAD+/1VVv////////////gAAAL8AAAB/gAAAL+ACgA/+v/AC///gAGv5AA"],["6",4.3,5.78,0,"ABuAAAAAH/gAAAAL5AAAAAH0AAAAAD0AAAAAB4aQAAAAv//QAAAP5W8AAAD4ALgAAA9AB4AAAPQAeAAAC4APQAAAP6vgAAAAv/gAAAABVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAFvwAAf/8ABv+VAB/kAAB/QAAAvgAAAf2/+QL////T/5Vb9/gAAvv0AAH+9AAB/fwAAvi/lW/wL///gAa/6QA"],[":",1.27,4.39,0,"eAAAAAAPwAAAAAC4AAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAC4AAAAAA/AAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Br/+kH////3/////L///+AFqqUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABaqlAL///+P////9////9Br/+kA"],["3",4.11,5.78,0,"B/kAAAAD//gAAAAtB9AAAAAALgAAAAAC4AAAAAB9AAAAAL+AAAAAC/0AAAAAAvAAAAAAD0AAAAAA9AAAB0AfAAAAv6/gAAAB//gAAAABVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Aa/6AB///+Af5Vv4BgAC/AAAAfwAAAL8AAav9AAH/9AABr/4AAAB/gAAAL8AAAB/HQAA/r/lW/0v///0Aa/6QA"],["4",4.61,5.61,0,"AAfgAAAAAP4AAAAAL+AAAAALngAAAAHx4AAAAH0eAAAAD0HgAAAC4B4AAAC4AeAAAA///+AAAP///QAAAAAeAAAAAAHgAAAAAB4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAf0AAAf9AAAf/QAAfn0AAfh9AAfwfQAfwH0AfwB9Af0AfQf0AH0P6qr+r/////qqqr5QAAB9AAAAfQAAAH0A"],["2",4.02,5.69,0,"Bv4AAAAH//0AAAB9R+AAAAEAHwAAAAAB4AAAAAA+AAAAAB+AAAAAG+AAAAAH9AAAAAH4AAAAAD4AAAAAB8AAAAAAv//wAAAP//8AAABVVVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Aa/+QB////Q/6Vv9CgAA/gAAAL4AAAD+AAAH/AAAf+AAC/5AAL/kAAf+QAAf5AAAP4AAAH+VVVW//////////w"],["0",4.41,5.78,0,"Av4AAAAB//0AAAA+RvAAAAfAD0AAALQAeAAAD0AHwAAA8AA8AAAPAAPAAAD0AHwAAAtAB4AAALgAuAAAB9AfAAAAL6vQAAAAv/QAAAAAVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/5AAf//9Af9W/0P4AC/H4AAP29AAB+/QAAf/wAAD/8AAA//QAAf70AAH5/AAC9P4AC/B/5X/QH///QAG/5AA"],["E",3.72,5.61,0,"///AAAAP//wAAADwAAAAAA8AAAAAAPAAAAAAD1UAAAAA//AAAAAPqgAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA///QAAAP//0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/////v////7+VVVV/gAAAP4AAAD+AAAA/6qkAP//9AD/qqQA/gAAAP4AAAD+AAAA/gAAAP5VVVX//////////w"],["L",3.63,5.61,0,"8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA///AAAAP//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/gAAAP4AAAD+AAAA/gAAAP4AAAD+AAAA/gAAAP4AAAD+AAAA/gAAAP4AAAD+AAAA/gAAAP5VVVX//////////w"],["I",0.84,5.61,0,"8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/////////////////////////////////////////////////////////////////////////////////////w"],["N",4.27,5.61,0,"9AB4AAAPwAeAAAD+AHgAAA/0B4AAAPfAeAAADy4HgAAA8fR4AAAPC4eAAADwPXgAAA8B94AAAPAL+AAADwA/gAAA8AH4AAAPAAuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/gAAP/9AAD//0AA///AAP/78AD/8vgA//D+AP/wf0D/8B/Q//AH8P/wAvj/8AC+//AAP//wAB//8AAH//AAAfw"],["F",3.61,5.61,0,"///AAAAP//wAAADwAAAAAA8AAAAAAPAAAAAAD1UAAAAA//AAAAAPqgAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","///////////+VVVV/gAAAP4AAAD+AAAA/lVUAP//+AD///gA/gAAAP4AAAD+AAAA/gAAAP4AAAD+AAAA/gAAAA"],["r",2.5,4.3,0,"p/AAAAAP/wAAAAD5EAAAAA9AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","qpG/+f/v//7////8//5AFP/0AAD/4AAA/9AAAP/QAAD/0AAA/9AAAP/QAAD/0AAA/9AAAP/QAAD/0AAA/9AAAA"],["l",0.81,5.83,0,"YAAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAACgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ABVqr////////////////////////////////////////////////////////////////////////////////w"],["9",4.28,5.78,0,"Bv5AAAAC//0AAAC9BvAAAA9AC0AAAPAAeAAAD0ALgAAAuQH4AAAD//+AAAAL+fQAAAAAHwAAAAAH0AAAAAH4AAAACv4AAAAA/kAAAAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Aa/6QAv//+A/5Vv4vgAA/f0AAH78AAB/vgAAv3+VVv8f///+Ab/p/QAAAvgAAAv0AAB/0AFb/kAD/+QAA/lAAA"],["5",4.16,5.7,0,"P//gAAAD//4AAAB4AAAAAAeAAAAAAHgAAAAAB6/0AAAAf//QAAABkC8AAAAAAPQAAAAAC0AAAAAA9AAABkAvAAAAv//QAAAG/+QAAAABUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","L///+C////gvVVVUP0AAAD8AAAA/FqUAf///0H/+r/gFgAH+AAAAvwAAAH8AAAC/FAAB/n+VW/i////gBr/5QA"],["'",1.06,2.63,-2.98,"+AAAAAAPgAAAAAC0AAAAAAtAAAAAALQAAAAAC0AAAAAAYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/////7////6////+f////T////w////8L///+C////gf///0H///9A////AL///gC///4Af//9AH///QA///wA"],["D",4.25,5.61,0,"/+gAAAAP//QAAADwG9AAAA8ALwAAAPAA9AAADwALgAAA8AC4AAAPAAuAAADwALgAAA8AD0AAAPAC8AAADwG9AAAA//9AAAAP/4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","//+kAP///0D9Vr/g/AAL+PwAAf38AAC+/AAAf/wAAH/8AAB//AAAf/wAAL78AAH9/AAH+P1Vv+D///9A//+kAA"],["Y",4.86,5.61,0,"uAAvAAAD0APQAAAvALgAAAD0HwAAAAfC0AAAAC58AAAAAP9AAAAAC+AAAAAAPQAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","vgAAvj9AAfwfwAL0C+AH4APwD8AB+C9AAL1+AAA/+AAAH/QAAAvgAAAH0AAAB9AAAAfQAAAH0AAAB9AAAAfQAA"],["h",3.38,5.83,0,"YAAAAAAPAAAAAADwAAAAAA8EAAAAAPf4AAAAD/vgAAAA+B9AAAAPQLQAAADwC0AAAA8AtAAAAPALQAAADwC0AAAA8AtAAAAPALQAAACgBkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","GgAAAP8AAAD/AAAA/wAAAP8aqkD/v//0/+Vb/f+AAv7/AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA/w"],["y",3.92,5.69,1.48,"tALgAAAHgD0AAAA8B8AAAALQuAAAAB4PAAAAAPHgAAAAC20AAAAAe8AAAAAC+AAAAAAfQAAAAAHwAAAAAC4AAAAAA9AAAAAAeAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","vwAAvn9AAf0vwAL4D9AH8AvwC+AD9B/AAfgvgAD9fwAAfr0AAC/8AAAf9AAAD+AAAB/QAAAvgAAAf0AAAP4AAA"],["S",4.06,5.78,0,"Bv4AAAAC//0AAAB9BtAAAAeAAAAAAHgAAAAAB/QAAAAAH/kAAAAAL/wAAAAAG+AAAAAAHwAAAAAA8AAAB0AfAAAAv6vgAAAB//gAAAABVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/6QAv///Qv5Vv4P0AAUD9AAAA/0AAAH/5QAAb//kAAGv/0AAAb/QAAAL8AAAB/LQAAvr/lW/0f///0Aa/6QA"],["ï",2.64,5.75,-0.09,"tLQAAAAPj4AAAABgYAAAAAAAAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","b+AL+f/0H/9voAb5AAAAAKqAAAD/wAAA/8AAAP/AAAD/wAAA/8AAAP/AAAD/wAAA/8AAAP/AAAD/wAAA/8AAAA"],["o",3.73,4.39,0,"B/gAAAAC//AAAAB9C4AAAAtAPAAAAPAD0AAADwAtAAAA8APQAAALQDwAAAB9C4AAAAL/8AAAAAb4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/5AAL//4AP///wL+AL+H+AAv2/AAD+/gAAv/4AAL/+AAC//gAAv78AAP5/gAL9L+AL+A////AC//+AAG/pAA"],["u",3.38,4.3,0,"8AtAAAAPALQAAADwC0AAAA8AtAAAAPALQAAADwC0AAAA8AtAAAAPQPQAAAC9b0AAAAP/9AAAAAqWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP+/gAL/f9AH/y////8L//7/Ab/kqg"],["P",4.14,5.61,0,"//5AAAAP//0AAADwAvAAAA8AD0AAAPAAtAAADwAPQAAA9VbwAAAP//0AAAD6qgAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","///+QP////T9VVf9/AAAvvwAAH/8AAB//AAAvv1VVv3////0///+QPwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAA"],["Z",4.25,5.61,0,"v//4AAAL//+AAAAAAPQAAAAAPQAAAAALgAAAAALgAAAAAHwAAAAAH0AAAAAH0AAAAAD4AAAAAC4AAAAAC4AAAAAA///4AAAP//+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","f////3////8VVVW+AAAC+AAAD+AAAH+AAAH+AAAH9AAAH9AAAH9AAAL9AAAL9AAAL8AAAL9VVVX//////////w"],["m",5.7,4.3,0,"pvR/gAAP/+/+AAD4L4HwAA9A9A9AAPAPQLQADwDwC0AA8A8AtAAPAPALQADwDwC0AA8A8AtAAKAKAKQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","pfgb4Pv/f/j////9/Q/wfvgH0C70B9Af9AfQH/QDwB/0A8Af9APAH/QDwB/0A8Af9APAH/QDwB/0A8Af9APAHw"],["8",4.39,5.78,0,"Bv5AAAAC//0AAAA9AfAAAAeAC0AAAHgA9AAAA+VuAAAAD//AAAAD/v4AAAC4AbgAAA9AB8AAAPAAfAAAC4ALgAAAfpr0AAAB//0AAAABVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Aa/6AAv//+Av1Bv4PwAB/D8AAPwvgAL4D/qv4Af//9Av+q/4v0AB/v0AAH/8AAA/vgAAvn+UFv0f///0Aa/6QA"],["7",3.91,5.61,0,"///gAAAP//4AAAAAA9AAAAAAuAAAAAAfAAAAAAPQAAAAAHwAAAAAC0AAAAAA8AAAAAAeAAAAAALgAAAAAC0AAAAAA9AAAAAAPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","//////////9VVVb+AAAH+AAAD+AAAD+AAAC/AAAB/QAAA/gAAAvwAAAP4AAAH9AAAC/AAAAvgAAAP0AAAD9AAA"],["H",4.25,5.61,-0.09,"8AB4AAAPAAeAAADwAHgAAA8AB4AAAPAAeAAAD1VbgAAA///4AAAPqq+AAADwAHgAAA8AB4AAAPAAeAAADwAHgAAA8AB4AAAPAAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/AAAf/wAAH/8AAB//AAAf/wAAH/8AAB//qqqv///////qqr//AAAf/wAAH/8AAB//AAAf/wAAH/8AAB//AAAfw"],["J",3.95,5.7,0,"AAHwAAAAAB8AAAAAAfAAAAAAHwAAAAAB8AAAAAAfAAAAAAHwAAAAAB8AAAAAAfAAAAAAHgAAALQC4AAAC9B9AAAAP/+AAAAAv+AAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAAfwAAAH8AAAB/AAAAfwAAAH8AAAB/AAAAfwAAAH8AAAB/AAAAfwAAAL9aAAC+v0AB/S/la/gL///gAa/+QA"],["-",2,0.83,-2.52,"/8AAAAAP/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/////////////////////////////////////////////////////////////////////////////////////w"],["t",2.45,5.92,0.09,"BQAAAAAC4AAAAAAuAAAAAALgAAAAAP/wAAAAD/8AAAAALgAAAAAC4AAAAAAuAAAAAALgAAAAAC4AAAAAAuAAAAAAHhAAAAAB/wAAAAAGkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ABbQAAD/0AAA/9AAAP/QAKr/6qr/////Vv/lVQD/0AAA/9AAAP/QAAD/0AAA/9AAAP/QAAD/4AUAf//+ABr/6Q"],["s",3.19,4.39,0.09,"G+QAAAAH/9AAAAC4CAAAAAuAAAAAAH+QAAAAAb+AAAAAAb4AAAAAAfAAAABgHwAAAAv/0AAAABvkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Aa/6QAv///gv/r/4P9ABoH/AAAA/9AAAH/+UAAf//0AAb//0AABv/QAABv8AAAH/LkAC/7/+r/1v///0Aa/6QA"],["C",4.28,5.78,0,"Ab5AAAAA//4AAAAvRfQAAAfQBQAAALgAAAAAD0AAAAAA9AAAAAAPAAAAAAD0AAAAAAtAAAAAAHgAAAAAA+ALQAAAH+v0AAAAf/0AAAAAVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AGv+QAL///QL+Vf+L9AAuH9AAAC+AAAA/QAAAP0AAAD9AAAA/QAAAL4AAAB/QAAAL9AAeQv5Wv4C///0ACv+QA"],["Q",4.73,6.2,0.42,"Ab5AAAAAv/4AAAAvRfgAAAfQB8AAALgALQAAD0AB4AAA9AAeAAAPAAHgAAD0AB4AAAtAAuAAAHgLfQAAA+C/gAAAH+vwAAAAf/8AAAAAVbQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/5AAf//9Af5Vv0P0AB/H4AAL29AAA+/AAAP/wAAD/8AAA/vQAAPn4AaL0/QL78H+V/8Ab//9AAa+vwAAABkA"],["é",3.61,6.14,0,"AD4AAAAAC4AAAAAB4AAAAAAEAAAAAAKkAAAAAf/QAAAAfV9AAAALQHgAAAD0B8AAAA///AAAAPqqgAAAC0AAAAAAeAAAAAAD+uAAAAAP/QAAAAAVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAAv4AAB/kAAB/QAAAVAAAAVVAAC//+QH/qv9H+AAv2/AAD+/6qq///////+AAAAf0AAAC/kBoAL///wAG/+QA"],["G",4.5,5.78,0,"Ab5AAAAAv/4AAAAvRfQAAAfQBQAAALgAAAAAD0AAAAAA9AAAAAAPAH/QAAD0B/0AAAtAA9AAAHgAPAAAA+ALgAAAH+vwAAAAf/0AAAAAVQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AG/6QAL//+AP+Vv4L4AB5H8AAAC9AAAA/QAAAPwAAAD8AB///QAf/70AAH9/AAB+L4AB/Q/5W/gC///gAGv6AA"],["W",6.08,5.61,0,"9AeAPAALQLgDwAB4D8B4AAeA/QtAADwe4LQAA8LaDwAALTyw8AAB04deAAAedDnQAAD7Q+0AAA/wL8AAAL4B+AAAB9APgAAAfQD0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","9APAH7QH0B64B9AueAvgLTwPsDw8HrA8LR50eC0tOHgePDi0HzwstA94HfAPtB7gC/AP4AfwC9AH4AvQA9AHwA"],["É",3.72,7.23,-0.09,"AD4AAAAAC4AAAAAB4AAAAAAEAAAAAP//wAAAD//8AAAA9AAAAAAPAAAAAADwAAAAAA9VAAAAAP/wAAAAD6oAAAAA8AAAAAAPAAAAAADwAAAAAA8AAAAAAP//0AAAD//9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAC/kAAC+QAACpAAVVVVVf////7+VVVV/gAAAP4AAAD+qqQA///0AP5VUAD+AAAA/gAAAP4AAAD/qqqq/////w"],["q",3.55,5.84,1.45,"C+aAAAAC//wAAAB8H8AAAAtAfAAAAPAHwAAADwB8AAAA8AfAAAALQHwAAAB8H8AAAAP//AAAAAvnwAAAAAB8AAAAAAfAAAAAAHgAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Ab/kqgv///8v5Fv/f0AA//8AAL/+AAC//gAAv78AAL9/QAD/P+Qb/wv///8Bv+S/AAAAvwAAAL8AAAC/AAAApA"],["p",3.53,5.84,1.45,"pvgAAAAP/+AAAAD4H0AAAA8AuAAAAPAHgAAADwB4AAAA8AeAAAAPAHgAAAD4H0AAAA//4AAAAPb0AAAADwAAAAAA8AAAAAAPAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","qhv+QP///+D/5Bv4/gAC/f4AAP7+AAC//gAAv/4AAP/+AAH+/+Qb+P///+D+K/5A/gAAAP4AAAD+AAAA5AAAAA"],["c",3.33,4.39,0,"B/gAAAAC//AAAAB9CgAAAAtAAAAAAPAAAAAADwAAAAAA8AAAAAALQAAAAAB9GgAAAAL/4AAAAAf4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","ABv+QAL///gL///+L/QB/H/AACC/QAAA/wAAAP8AAAD/AAAA/wAAAL9AAAB/wAAgL/QB/Qv///0C///0ACv+QA"],["è",3.61,6.14,0,"LwAAAAAAuAAAAAAC0AAAAAAEAAAAAAKkAAAAAf/QAAAAfV9AAAALQHgAAAD0B8AAAA///AAAAPqqgAAAC0AAAAAAeAAAAAAD+uAAAAAP/QAAAAAVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","C/0AAAC/QAAAG9AAAAFQAAAVVAAC//+QH/qv9H+AAv2/AAD+/6qq///////+AAAAf0AAAC/kBoAL///wAG/+QA"],["g",3.53,5.84,1.45,"C+aAAAAC//gAAAB8H4AAAAtAeAAAAPAHgAAADwB4AAAA8AeAAAALQHgAAAB8H4AAAAP/+AAAAAvngAAAAAB4AAAAAB9AAAAAL+AAAAABkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","Ab/kqgv///8v5Fv/f0AAv/8AAL/+AAC//gAAv78AAL9/QAC/L+Qb/wv///8Bv+S/AAAA/gAAB/0ACv/0AAf6QA"],["f",2.23,5.81,-0.09,"C+AAAAAB/gAAAAAuAAAAAALQAAAAAP/QAAAAD/0AAAAALQAAAAAC0AAAAAAtAAAAAALQAAAAAC0AAAAAAtAAAAAALQAAAAAC0AAAAAAZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","AAb//wB///8A//QAAP/wAKr/+qn////9qv/6qQD/8AAA//AAAP/wAAD/8AAA//AAAP/wAAD/8AAA//AAAP/wAA"],["K",4.42,5.61,0,"8ALgAAAPAHwAAADwH0AAAA8D0AAAAPC4AAAADy9AAAAA9/gAAAAP99AAAAD9HwAAAA9AuAAAAPAHwAAADwAuAAAA8AH0AAAPAAuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","/AAH9PwAH9D8AH9A/AH9APwH9AD8H9AA/H/QAP3/8AD/8vgA/4D9AP4AfwD8AC+A/AAP4PwAB/T8AAL8/AAAvg"],["V",4.75,5.61,0,"tAAuAAAHgALQAAA8ADwAAALQB4AAAB4AtAAAAPAPAAAAC0HgAAAAeC0AAAADw8AAAAAteAAAAAHrQAAAAA/wAAAAAL4AAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","vQAAfn4AAL0/AAD8L0AB+A+AAvQL0APgB+AH0APwC8AC9B+AAPgvAAC8PgAAfn0AAD+8AAAf+AAAD/AAAAvgAA"]];
+/* ---------- Lecture des feuilles e-Marque (PDF vectoriel, sans police) ---------- */
+const EM=(()=>{
+  const lat=b=>{let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return s};
+  async function inflate(b){const ds=new DecompressionStream('deflate');const r=new Blob([b]).stream().pipeThrough(ds);return new Uint8Array(await new Response(r).arrayBuffer())}
+  async function pages(buf){
+    const b=new Uint8Array(buf),s=lat(b),objs={};
+    const re=/(\d+)\s+0\s+obj\b/g;let m;
+    while((m=re.exec(s))){const st=m.index+m[0].length,end=s.indexOf('endobj',st);const body=s.slice(st,end<0?undefined:end);
+      const si=body.indexOf('stream');let data=null,dict=body;
+      if(si>=0){dict=body.slice(0,si);let p=st+si+6;if(s[p]==='\r')p++;if(s[p]==='\n')p++;const e=s.indexOf('endstream',p);data=b.subarray(p,e)}
+      objs[m[1]]={dict,data}}
+    const ref=(d,k)=>{const x=d.match(new RegExp('/'+k+'\\s*(\\[[^\\]]*\\]|\\d+\\s+0\\s+R)'));return x?[...x[1].matchAll(/(\d+)\s+0\s+R/g)].map(y=>y[1]):[]};
+    const root=Object.values(objs).find(o=>/\/Type\s*\/Pages\b/.test(o.dict));
+    let kids=root?ref(root.dict,'Kids'):Object.keys(objs).filter(k=>/\/Type\s*\/Page\b(?!s)/.test(objs[k].dict));
+    const out=[];
+    for(const k of kids){const pg=objs[k];if(!pg)continue;const mb=(pg.dict.match(/\/MediaBox\s*\[([^\]]+)\]/)||[,'0 0 595 842'])[1].trim().split(/\s+/).map(Number);
+      let txt='';for(const c of ref(pg.dict,'Contents')){const o=objs[c];if(!o||!o.data)continue;txt+=lat(/FlateDecode/.test(o.dict)?await inflate(o.data):o.data)+'\n'}
+      out.push({H:mb[3],W:mb[2],...draw(txt,mb[3])})}
+    return out;
+  }
+  function draw(txt,H){
+    const toks=txt.match(/\/[^\s\/\[\]()<>{}%]+|\[|\]|<<|>>|\((?:\\.|[^\\)])*\)|<[0-9A-Fa-f\s]*>|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|[A-Za-z'"*]+\d?/g)||[];
+    let ctm=[1,0,0,1,0,0],stack=[],st=[],path=[],sub=null;const fills=[],imgs=[];
+    const mul=(m,n)=>[m[0]*n[0]+m[1]*n[2],m[0]*n[1]+m[1]*n[3],m[2]*n[0]+m[3]*n[2],m[2]*n[1]+m[3]*n[3],m[4]*n[0]+m[5]*n[2]+n[4],m[4]*n[1]+m[5]*n[3]+n[5]];
+    const T=(x,y)=>[ctm[0]*x+ctm[2]*y+ctm[4],H-(ctm[1]*x+ctm[3]*y+ctm[5])];
+    for(const t of toks){
+      const c=t.charCodeAt(0);
+      if((c>=48&&c<=57)||c===45||c===43||c===46){st.push(+t);continue}
+      if(c===47||c===91||c===93||c===40||c===60||c===62){st.push(t);continue}
+      const n=st.filter(x=>typeof x==='number');
+      switch(t){
+        case 'q':stack.push(ctm.slice());break;
+        case 'Q':ctm=stack.pop()||[1,0,0,1,0,0];break;
+        case 'cm':ctm=mul(n.slice(-6),ctm);break;
+        case 'm':sub=[['M',...T(n.at(-2),n.at(-1))]];path.push(sub);break;
+        case 'l':if(sub)sub.push(['L',...T(n.at(-2),n.at(-1))]);break;
+        case 'c':if(sub){const p=n.slice(-6);sub.push(['C',...T(p[0],p[1]),...T(p[2],p[3]),...T(p[4],p[5])])}break;
+        case 'v':case 'y':if(sub){const p=n.slice(-4),last=sub.at(-1).slice(-2);sub.push(t==='v'?['C',...last,...T(p[0],p[1]),...T(p[2],p[3])]:['C',...T(p[0],p[1]),...T(p[2],p[3]),...T(p[2],p[3])])}break;
+        case 're':{const [x,y,w,h]=n.slice(-4);sub=[['M',...T(x,y)],['L',...T(x+w,y)],['L',...T(x+w,y+h)],['L',...T(x,y+h)],['Z']];path.push(sub);break}
+        case 'h':if(sub)sub.push(['Z']);break;
+        case 'f':case 'F':case 'f*':case 'B':case 'B*':case 'b':case 'b*':if(path.length)fills.push({eo:t.includes('*'),subs:path});path=[];sub=null;break;
+        case 'S':case 's':case 'n':path=[];sub=null;break;
+        case 'Do':{const p=[T(0,0),T(1,0),T(0,1),T(1,1)];imgs.push(box(p.map(q=>['M',...q])));break}
+      }
+      st=[];
+    }
+    return {fills,imgs};
+  }
+  function box(sub){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const e of sub)for(let i=1;i+1<e.length;i+=2){x0=Math.min(x0,e[i]);x1=Math.max(x1,e[i]);y0=Math.min(y0,e[i+1]);y1=Math.max(y1,e[i+1])}return {x0,y0,x1,y1}}
+  function glyphs(pg){
+    const G=[],hr=[],vr=[];
+    for(const f of pg.fills){
+      const items=[];
+      for(const s of f.subs){const b=box(s),w=b.x1-b.x0,h=b.y1-b.y0;
+        if(h<=1.3&&w>=10){hr.push(b);continue}if(w<=1.3&&h>=10){vr.push(b);continue}
+        if(w>14||h>16||(w<=1.05&&h<=1.05&&s.length<=5))continue;items.push({b,subs:[s]})}
+      items.sort((a,c)=>a.b.x0-c.b.x0);const mg=[];
+      for(const it of items){const b=it.b;let hit=null;
+        for(const g of mg){const ov=Math.min(b.x1,g.b.x1)-Math.max(b.x0,g.b.x0),w=Math.min(b.x1-b.x0,g.b.x1-g.b.x0);
+          if(ov>0.5*Math.max(w,0.3)&&Math.abs((b.y0+b.y1)/2-(g.b.y0+g.b.y1)/2)<9){hit=g;break}}
+        if(hit){const g=hit.b;hit.b={x0:Math.min(g.x0,b.x0),y0:Math.min(g.y0,b.y0),x1:Math.max(g.x1,b.x1),y1:Math.max(g.y1,b.y1)};hit.subs.push(...it.subs)}else mg.push({b:{...b},subs:it.subs.slice(),eo:f.eo})}
+      for(let k=mg.length-1;k>=0;k--){const g=mg[k],b=g.b;if(b.y1-b.y0>=1.6||b.x1-b.x0>=1.6)continue;
+        let o=null;for(const c of mg)if(c!==g&&c.b.x1<=b.x0+0.3&&(!o||c.b.x1>o.b.x1))o=c;
+        if(o&&Math.abs(o.b.y0-b.y0)<0.3&&b.x0-o.b.x1<0.8&&o.b.y1-o.b.y0>=2){o.b={x0:Math.min(o.b.x0,b.x0),y0:Math.min(o.b.y0,b.y0),x1:Math.max(o.b.x1,b.x1),y1:Math.max(o.b.y1,b.y1)};o.subs.push(...g.subs);mg.splice(k,1)}}
+      for(const g of mg)G.push({...g.b,subs:g.subs,eo:f.eo});
+    }
+    return {G,hr,vr};
+  }
+  const S=10,CW=4,GW=22,GH=28;/* 10 px/pt, cellule 0,4 pt, grille 8,8 x 11,2 pt */
+  let cv;
+  function feat(g){
+    cv=cv||document.createElement('canvas');cv.width=GW*CW;cv.height=GH*CW;const x=cv.getContext('2d',{willReadFrequently:true});
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);x.setTransform(S,0,0,S,-g.x0*S,-g.y0*S);
+    const p=new Path2D();for(const s of g.subs)for(const e of s){if(e[0]==='M')p.moveTo(e[1],e[2]);else if(e[0]==='L')p.lineTo(e[1],e[2]);else if(e[0]==='C')p.bezierCurveTo(e[1],e[2],e[3],e[4],e[5],e[6]);else p.closePath()}
+    x.fillStyle='#000';x.fill(p,g.eo?'evenodd':'nonzero');
+    const d=x.getImageData(0,0,cv.width,cv.height).data,f=new Array(GW*GH).fill(0);
+    for(let j=0;j<cv.height;j++)for(let i=0;i<cv.width;i++)f[((j/CW)|0)*GW+((i/CW)|0)]+=d[(j*cv.width+i)*4+3];
+    return f.map(v=>Math.round(v/(CW*CW*255)*3));
+  }
+  let cn;
+  function featN(g){
+    const N=16,K=4;cn=cn||document.createElement('canvas');cn.width=cn.height=N*K;const x=cn.getContext('2d',{willReadFrequently:true});
+    const w=Math.max(g.x1-g.x0,0.05),h=Math.max(g.y1-g.y0,0.05);
+    x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,N*K,N*K);x.setTransform(N*K/w,0,0,N*K/h,-g.x0*N*K/w,-g.y0*N*K/h);
+    const p=new Path2D();for(const s of g.subs)for(const e of s){if(e[0]==='M')p.moveTo(e[1],e[2]);else if(e[0]==='L')p.lineTo(e[1],e[2]);else if(e[0]==='C')p.bezierCurveTo(e[1],e[2],e[3],e[4],e[5],e[6]);else p.closePath()}
+    x.fillStyle='#000';x.fill(p,g.eo?'evenodd':'nonzero');
+    const d=x.getImageData(0,0,N*K,N*K).data,f=new Array(N*N).fill(0);
+    for(let j=0;j<N*K;j++)for(let i=0;i<N*K;i++)f[((j/K)|0)*N+((i/K)|0)]+=d[(j*N*K+i)*4+3];
+    return f.map(v=>Math.round(v/(K*K*255)*3));
+  }
+  function cells(pg){
+    const {G,hr,vr}=glyphs(pg);
+    const ys=[...new Set(hr.map(b=>Math.round(b.y0+b.y1)/2))].sort((a,b)=>a-b);
+    const rows=[];
+    for(let i=0;i+1<ys.length;i++){const y0=ys[i],y1=ys[i+1];if(y1-y0<6||y1-y0>40)continue;
+      const xs=[...new Set(vr.filter(b=>b.y0<y1-2&&b.y1>y0+2).map(b=>Math.round(b.x0+b.x1)/2))].sort((a,b)=>a-b);
+      if(xs.length<2)continue;
+      const cl=xs.slice(0,-1).map(()=>[]);
+      for(const g of G){const cy=(g.y0+g.y1)/2,cx=(g.x0+g.x1)/2;if(cy<=y0||cy>=y1)continue;
+        for(let c=0;c+1<xs.length;c++)if(cx>xs[c]&&cx<xs[c+1]){cl[c].push(g);break}}
+      cl.forEach(a=>a.sort((p,q)=>(Math.abs(p.y1-q.y1)>3.5?p.y1-q.y1:p.x0-q.x0)));
+      const st=pg.imgs.filter(b=>b.x1-b.x0<20).map(b=>({cx:(b.x0+b.x1)/2,cy:(b.y0+b.y1)/2})).filter(b=>b.cy>y0&&b.cy<y1).map(b=>xs.findIndex((x,c)=>b.cx>x&&b.cx<xs[c+1]));
+      rows.push({y0,y1,xs,cells:cl,img:st});}
+    return rows;
+  }
+  const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let PR=null;
+  const unpack=s=>{const a=[];for(const c of s){const v=B64.indexOf(c);a.push(v>>4,(v>>2)&3,v&3)}return a};
+  function protos(){return PR=PR||EM_PROTOS.map(([ch,w,h,dy,f,fn])=>({ch,w,h,dy,f:unpack(f),fn:unpack(fn)}))}
+  const L1=(a,b)=>{let d=0;const n=Math.min(a.length,b.length);for(let i=0;i<n;i++)d+=Math.abs(a[i]-b[i]);return d};
+  function rec(g,dy){
+    const P=protos(),f=feat(g),w=g.x1-g.x0,h=g.y1-g.y0;let best=null,bd=1e9;
+    for(const p of P){const d=L1(f,p.f)+8*(Math.abs(w-p.w)+Math.abs(h-p.h))+6*Math.abs(dy-p.dy);if(d<bd){bd=d;best=p}}
+    if(bd<=6)return best.ch;
+    const fn=featN(g);bd=1e9;
+    for(const p of P){const d=L1(fn,p.fn)+40*Math.abs(w/h-p.w/p.h);if(d<bd){bd=d;best=p}}
+    return bd<=12?best.ch:'?';
+  }
+  function text(gs){
+    if(!gs.length)return '';const ys=gs.map(g=>g.y1).sort((a,b)=>a-b),base=ys[ys.length>>1],hs=gs.map(g=>g.y1-g.y0).sort((a,b)=>a-b),H=hs[hs.length-1]||5;
+    let s='',prev=null;for(const g of gs){if(prev&&g.x0-prev.x1>H*0.36)s+=' ';s+=rec(g,+(g.y1-base).toFixed(2));prev=g}return s;
+  }
+  async function readSheet(buf){
+    const P=await pages(buf),pg=P[0],rows=cells(pg),teams=[];let cur=null,ntot=0;
+    for(const r of rows){const c=r.cells,t=c.map(text);
+      if(c.length===11&&/^\d{1,3}$/.test(t[0])&&/:/.test(t[3])){if(!cur||ntot){cur={rows:[],mt:[],total:null};teams.push(cur);ntot=0}
+        cur.rows.push({num:t[0],nom:t[1],tit:r.img.includes(2),time:t[3],v:t.slice(4)});continue}
+      if(cur&&/^Total/i.test(t[0])){const nums=t.slice(1).filter(x=>x!=='');
+        if(ntot===0)cur.total=nums[1];if(ntot===3)cur.mt[0]=nums[0];if(ntot===4)cur.mt[1]=nums[0];ntot++}
+    }
+    const {G}=glyphs(pg),top=rows.length?rows[0].y0:120,hd=G.filter(g=>g.y1<top&&g.y1-g.y0>0.4).sort((a,b)=>b.y1-b.y0-(a.y1-a.y0)),lines=[];
+    for(const g of hd){const cy=(g.y0+g.y1)/2;let l=lines.find(l=>Math.abs(l.y-cy)<2.6);if(!l){l={y:cy,g:[]};lines.push(l)}l.g.push(g)}
+    const lt=lines.map(l=>{l.g.sort((a,b)=>a.x0-b.x0);return text(l.g)});
+    const nm=k=>{for(const l of lt){const m=l.match(new RegExp('[ÉE]quipe\\s*'+k+'\\s+(.+)$'));if(m)return m[1].trim()}return ''};
+    const fx=x=>x.replace(/ -(?=\S)/g,' - ').replace(/(\S)- /g,'$1 - ').trim();
+    if(teams[0])teams[0].nom=fx(nm('A'));if(teams[1])teams[1].nom=fx(nm('B'));
+    const dm=lt.join(' ').match(/(\d{2})[^\d\s](\d{2})[^\d\s](\d{2,4})/);
+    return {teams,date:dm?(dm[3].length===2?'20'+dm[3]:dm[3])+'-'+dm[2]+'-'+dm[1]:'',lines:lt};
+  }
+  return {pages,glyphs,feat,featN,cells,readSheet};
+})();
+
+let fmQueue=[],fmChoice=null,fmDraft=null;
+function sheetText(t){
+  const L=t.rows.map(r=>[r.num,r.nom,r.tit?'X':'',r.time,...r.v].join('\t'));
+  if(t.mt&&t.mt.length===2)L.push('Total 1ère Mi-temps\t'+t.mt[0],'Total 2ème Mi-temps\t'+t.mt[1]);
+  return L.join('\n');
+}
+function pickTeam(d,sh){
+  const T=sh.teams,adv=pkey(d.adversaire);
+  if(adv){const i=T.findIndex(t=>t.nom&&(pkey(t.nom).includes(adv)||adv.includes(pkey(t.nom))));if(i>=0)return i}
+  const known=new Set((d.matchs||[]).flatMap(m=>m.rows.map(r=>pkey(r.nom))));
+  if(known.size){const sc=T.map(t=>t.rows.filter(r=>known.has(pkey(nameFix(r.nom)))).length),b=Math.max(...sc);if(b>=2)return sc.indexOf(b)}
+  return -1;
+}
+function useSheet(d,sh,i,auto){
+  const t=sh.teams[i],o=sh.teams[1-i],txt=sheetText(t);
+  if(!d.adversaire&&t.nom)d.adversaire=t.nom;
+  const m={date:sh.date,adv:o?.nom||'',contre:o?.total??''};
+  const tot=t.rows.reduce((a,r)=>a+(+r.v[0]||0),0);
+  if((d.matchs||[]).some(x=>x.date===m.date&&x.adv===m.adv&&x.rows.reduce((a,r)=>a+r.pts,0)===tot)){toast(`Feuille du ${fmtDate(m.date)||'match'} déjà ajoutée`);return 'dup'}
+  if(auto&&!txt.includes('?')){const r=parseSheet(txt);
+    (d.matchs=d.matchs||[]).push({id:uid(),...m,mt:r.mt.length===2?r.mt:null,rows:r.rows});d.matchs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));return true}
+  fmDraft={text:txt,...m};fmPaste=true;return false;
+}
+function fmNext(){
+  const d=curDoc();let added=0;
+  while(fmQueue.length&&!fmChoice&&!fmDraft){const sh=fmQueue.shift();
+    if(sh.teams.length<1){toast(`« ${sh.file} » : aucune feuille e-Marque reconnue`);continue}
+    const i=sh.teams.length===1?0:pickTeam(d,sh);
+    if(i<0){fmChoice=sh;break}
+    if(useSheet(d,sh,i,true)===true)added++;}
+  if(added)toast(`${added} feuille${added>1?'s':''} ajoutée${added>1?'s':''}${fmQueue.length||fmChoice||fmDraft?', une autre attend ta validation':''}`);
+  save();renderDoc();renderDocList();
+}
+async function readPdfs(files){
+  if(!('DecompressionStream' in window)){toast('Ce navigateur ne sait pas lire les PDF : mets Safari à jour');return}
+  toast('Lecture des feuilles…');
+  for(const f of files){try{const sh=await EM.readSheet(await f.arrayBuffer());sh.file=f.name;fmQueue.push(sh)}catch(e){toast(`Impossible de lire « ${f.name} »`)}}
+  fmNext();
+}
+function fmChoiceHTML(){
+  const sh=fmChoice;if(!sh)return '';
+  const top=t=>t.rows.slice().sort((a,b)=>(+b.v[0])-(+a.v[0])).slice(0,2).map(r=>nameFix(r.nom)).join(', ');
+  return `<div class="fmchoice"><p><b>Quelle équipe veux-tu scouter ?</b> ${sh.date?esc(fmtDate(sh.date))+' · ':''}<span class="note">${esc(sh.file)}</span></p>
+    ${sh.teams.map((t,i)=>`<button class="btn small${i?'':' primary'}" data-do="fmpick" data-ti="${i}">${esc(t.nom||(i?'Visiteurs':'Locaux'))} · ${t.total??'?'} pts<small>${esc(top(t))}</small></button>`).join('')}</div>`;
+}
 function sheetsHTML(d){
   const ms=d.matchs||[],sum=sheetSummary(d);
   return `<div class="panel doc-card"><div class="items-head"><h3>Feuilles de match · <span class="cnt">${ms.length}</span></h3><button class="btn small" data-do="fmpaste">${fmPaste?'Fermer':'Coller une feuille'}</button></div>
-    ${fmPaste?`<div class="tpaste"><textarea id="fmpaste" placeholder="Colle ici les lignes de l'équipe à analyser (N° Maillot, NOM Prénom, 5 de départ, temps de jeu, points…)" aria-label="Feuille de match"></textarea>
-      <p class="note">Colle uniquement le tableau de l'équipe que tu scoutes, avec les lignes « Total ». Si ta feuille est une image (PDF scanné), envoie-la-moi et je te prépare le texte à coller.</p>
-      <div class="eqrow"><input id="fmadv" placeholder="Adversaire de ce match" aria-label="Adversaire de ce match"><input id="fmcontre" inputmode="numeric" placeholder="Points encaissés" aria-label="Points encaissés"><input id="fmdate" type="date" aria-label="Date du match"></div>
+    <div class="fmpdf"><label class="btn small primary">Lire des PDF e-Marque<input type="file" accept="application/pdf,.pdf" multiple data-fmpdf="1" hidden></label><span class="note">Tu peux en choisir plusieurs d'un coup.</span></div>
+    ${fmChoiceHTML()}
+    ${fmPaste?`<div class="tpaste"><textarea id="fmpaste" placeholder="Colle ici les lignes de l'équipe à analyser (N° Maillot, NOM Prénom, 5 de départ, temps de jeu, points…)" aria-label="Feuille de match">${esc(fmDraft?.text||'')}</textarea>${fmDraft&&fmDraft.text.includes('?')?`<p class="note warn">Quelques caractères n'ont pas été reconnus (?) : corrige-les avant d'ajouter.</p>`:''}
+      <p class="note">${fmDraft?'Feuille lue depuis le PDF : vérifie puis ajoute.':'Colle uniquement le tableau de l\'équipe que tu scoutes, avec les lignes « Total ».'}</p>
+      <div class="eqrow"><input id="fmadv" placeholder="Adversaire de ce match" aria-label="Adversaire de ce match" value="${esc(fmDraft?.adv||'')}"><input id="fmcontre" inputmode="numeric" placeholder="Points encaissés" aria-label="Points encaissés" value="${esc(fmDraft?.contre??'')}"><input id="fmdate" type="date" aria-label="Date du match" value="${esc(fmDraft?.date||'')}"></div>
       <button class="btn small primary" data-do="fmparse">Ajouter la feuille</button></div>`:''}
     ${ms.length?`<div class="fmlist">${ms.map((m,i)=>`<div class="fmrow"><b>${esc(m.date?new Date(m.date+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'Sans date')}</b><span>${m.adv?'contre '+esc(m.adv):''}</span><span class="fmsc">${m.rows.reduce((a,r)=>a+r.pts,0)}${m.contre!==''&&m.contre!=null?' – '+esc(m.contre):''}</span><button class="btn small" data-do="fmdel" data-mi="${i}" aria-label="Retirer cette feuille">✕</button></div>`).join('')}</div>
       <ul class="fmsum">${sum.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
       <p class="note">Une feuille de match ne donne que les tirs réussis : on sait où chaque joueur marque, pas son pourcentage d'adresse.</p>
       <div class="tactions"><button class="btn small primary" data-do="fmcards">Mettre à jour les fiches joueurs</button><button class="btn small" data-do="fmreport">Ajouter le résumé aux tendances</button></div>`
-      :`<p class="note">Ajoute une ou plusieurs feuilles de match de l'adversaire : l'app calcule ses moyennes, d'où viennent ses points, et propose les joueurs à cibler.</p>`}</div>`;
+      :`<p class="note">Ajoute une ou plusieurs feuilles de match de l'adversaire (PDF e-Marque ou texte collé) : l'app calcule ses moyennes, d'où viennent ses points, et propose les joueurs à cibler.</p>`}</div>`;
 }
 function defenseHTML(d){
   const t=d.defTags||[];
@@ -1609,7 +1808,7 @@ window.addEventListener('afterprint',()=>document.querySelectorAll('#doc .ptext'
 function grow(el){(el?[el]:document.querySelectorAll('#doc .scard textarea,#doc .tnotes textarea')).forEach(t=>{if(!t.isConnected||!t.offsetParent)return;t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'})}
 function updateSummary(){
   const d=curDoc();if(!d||d.kind!=='training')return;
-  const s=$('#summary');if(s)s.textContent=`Durée totale : ${totalMin(d)} min · ${d.items.length} exercice${d.items.length>1?'s':''}`;
+  const s=$('#summary'),h=startMin(d);if(s)s.textContent=`Durée totale : ${totalMin(d)} min · ${d.items.length} exercice${d.items.length>1?'s':''}${h!=null?` · ${hhmm(h)} → fin à ${hhmm(h+totalMin(d))}`:' · Indique le début de séance pour avoir les horaires'}`;
   const cl=clocks(d);document.querySelectorAll('#doc .clock').forEach((c,i)=>c.textContent=cl[i]);
 }
 $('#doc').addEventListener('input',e=>{
@@ -1617,7 +1816,7 @@ $('#doc').addEventListener('input',e=>{
   const d=curDoc();if(!d)return;const t=e.target;
   if(t.matches('.scard textarea,.tnotes textarea'))grow(t);
   if(t.dataset.wk){(db.weekly=db.weekly||{})[weekKey(d)]=t.value}
-  else if(t.dataset.f)d[t.dataset.f]=t.value;
+  else if(t.dataset.f){d[t.dataset.f]=t.value;if(t.dataset.f==='heure')updateSummary()}
   else if(t.dataset.if){
     const it=d.items.find(i=>i.id===t.closest('[data-item]').dataset.item);
     it[t.dataset.if]=t.dataset.if==='duree'?(t.value===''?'':+t.value):t.value;
@@ -1636,10 +1835,11 @@ function photoData(file){return new Promise((ok,ko)=>{const u=URL.createObjectUR
     c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2.6,m,m,0,0,S,S);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',.78))};
   im.onerror=()=>{URL.revokeObjectURL(u);ko()};im.src=u})}
 $('#doc').addEventListener('change',async e=>{
+  if(e.target.dataset.fmpdf){const fs=[...e.target.files];e.target.value='';if(fs.length)readPdfs(fs);return}
   if(sec==='teams'){const t=e.target;if(t.dataset.tn){if(!renameTeam(curTeam,t.value))t.value=curTeam;save()}if(t.dataset.tn||t.dataset.tm||t.dataset.tf==='nom')$('#doc-list').innerHTML=teamsListHTML();return}
   if(e.target.dataset.tsel){renderDoc();return}
   if(e.target.dataset.photo){const d=curDoc(),f=e.target.files[0];if(!d||!f)return;
-    try{d.joueurs[+e.target.dataset.photo].photo=await photoData(f);save();renderDoc()}catch(_){toast("Impossible de lire cette image")}return}renderDocList();if(e.target.dataset.if==='compo'||e.target.dataset.cf)renderDoc();if((e.target.dataset.f==='equipe'||e.target.dataset.f==='date')&&curDoc()?.kind==='training'){renderDoc();renderFields()}if(e.target.dataset.f==='equipe'&&curDoc()?.kind==='scout')renderDoc();});
+    try{d.joueurs[+e.target.dataset.photo].photo=await photoData(f);save();renderDoc()}catch(_){toast("Impossible de lire cette image")}return}if(e.target.dataset.f==='heure'){const d=curDoc();if(d){d.heure=e.target.value;save();updateSummary()}}renderDocList();if(e.target.dataset.if==='compo'||e.target.dataset.cf)renderDoc();if((e.target.dataset.f==='equipe'||e.target.dataset.f==='date')&&curDoc()?.kind==='training'){renderDoc();renderFields()}if(e.target.dataset.f==='equipe'&&curDoc()?.kind==='scout')renderDoc();});
 function arm(b,label,idle){
   if(b.dataset.armed==='1')return true;
   b.dataset.armed='1';b.textContent=label;
@@ -1671,10 +1871,11 @@ $('#doc').addEventListener('click',e=>{
     case 'threat':{const j=d.joueurs[+b.dataset.pi],v=+b.dataset.v;j.menace=(+j.menace||0)===v?v-1:v;break}
     case 'delphoto':if(!arm(b,'Confirmer','Photo ✕'))return;delete d.joueurs[+b.dataset.pi].photo;break;
     case 'goteams':{const n=d.equipe;setSec('teams');if(n&&db.rosters[n]){curTeam=n;renderTeams()}setDView('doc');return}
-    case 'fmpaste':fmPaste=!fmPaste;renderDoc();if(fmPaste)$('#fmpaste')?.focus();return;
+    case 'fmpick':{const sh=fmChoice;fmChoice=null;if(useSheet(d,sh,+b.dataset.ti,true)===true)toast('Feuille ajoutée');fmNext();return}
+    case 'fmpaste':fmPaste=!fmPaste;if(!fmPaste)fmDraft=null;renderDoc();if(fmPaste)$('#fmpaste')?.focus();return;
     case 'fmparse':{const r=parseSheet($('#fmpaste').value);if(!r.rows.length){toast('Aucune ligne joueur reconnue');return}
       (d.matchs=d.matchs||[]).push({id:uid(),date:$('#fmdate').value,adv:$('#fmadv').value.trim(),contre:$('#fmcontre').value.trim(),mt:r.mt.length===2?r.mt:null,rows:r.rows});
-      d.matchs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));fmPaste=false;
+      d.matchs.sort((a,b)=>(a.date||'').localeCompare(b.date||''));fmPaste=false;fmDraft=null;setTimeout(()=>{if(fmQueue.length||fmChoice)fmNext()},0);
       const sc=r.rows.reduce((a,x)=>a+x.pts,0);toast(`${r.rows.length} joueurs, ${sc} points${r.total!=null&&r.total!==sc?` (attention : total de la feuille ${r.total})`:''}`);break}
     case 'fmdel':if(!arm(b,'Confirmer','✕'))return;d.matchs.splice(+b.dataset.mi,1);break;
     case 'fmcards':{const n=sheetsToCards(d);toast(`${n} fiches joueurs mises à jour, triées par menace`);break}
